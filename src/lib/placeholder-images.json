@@ -1,3 +1,46 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "sedan_moderno",
+      "description": "Un sedán moderno y elegante de color blanco en una carretera urbana.",
+      "imageUrl": "https://images.unsplash.com/photo-1669254382169-5b40120ee577?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx3aGl0ZSUyMHNlZGFufGVufDB8fHx8MTc2MzgwMDY0M3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "white sedan"
+    },
+    {
+      "id": "suv_familiar",
+      "description": "Un SUV espacioso de color azul, ideal para viajes familiares.",
+      "imageUrl": "https://images.unsplash.com/photo-1615836494670-706aa6af4974?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxibHVlJTIwc3V2fGVufDB8fHx8MTc2Mzg0NDk2MHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "blue suv"
+    },
+    {
+      "id": "deportivo_rojo",
+      "description": "Un auto deportivo rojo de alta gama, perfecto para una experiencia emocionante.",
+      "imageUrl": "https://images.unsplash.com/photo-1696581084103-94a4e6d73a5d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxyZWQlMjBzcG9ydHNjYXJ8ZW58MHx8fHwxNzYzODQwNzg2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "red sportscar"
+    },
+    {
+      "id": "compacto_ciudad",
+      "description": "Un auto compacto y económico de color gris, ideal para la ciudad.",
+      "imageUrl": "https://images.unsplash.com/photo-1505739998589-00fc191ce01d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxncmV5JTIwY29tcGFjdHxlbnwwfHx8fDE3NjM4NDQ5NjB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "grey compact"
+    },
+    {
+      "id": "convertible_lujo",
+      "description": "Un convertible de lujo negro para disfrutar del camino con estilo.",
+      "imageUrl": "https://images.unsplash.com/photo-1602372678036-ea00749550fa?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxibGFjayUyMGNvbnZlcnRpYmxlfGVufDB8fHx8MTc2Mzg0NDk2MHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "black convertible"
+    },
+    {
+      "id": "furgoneta_espaciosa",
+      "description": "Una furgoneta moderna y espaciosa, para grupos grandes o carga.",
+      "imageUrl": "https://images.unsplash.com/photo-1671281367997-29a7e3df7d99?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHx3aGl0ZSUyMHZhbnxlbnwwfHx8fDE3NjM3ODc1ODl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "white van"
+    },
+    {
+      "id": "hero_image",
+      "description": "Un coche elegante conduciendo por una carretera escénica al atardecer.",
+      "imageUrl": "https://images.unsplash.com/photo-1564434843447-49c6a58a6856?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxjYXIlMjBzdW5zZXR8ZW58MHx8fHwxNzYzODQ0OTYwfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "car sunset"
+    }
+  ]
 }
