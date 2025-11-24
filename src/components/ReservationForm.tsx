@@ -1,7 +1,7 @@
 "use client";
 
-import { useFormState, useFormStatus } from "react-dom";
-import { useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { useFormStatus } from "react-dom";
 import { createReservation, State } from "@/lib/actions";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -31,7 +31,7 @@ function SubmitButton() {
 
 export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: string }) {
   const initialState: State = { message: null, errors: {}, success: false };
-  const [state, dispatch] = useFormState(createReservation, initialState);
+  const [state, dispatch] = useActionState(createReservation, initialState);
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
 
