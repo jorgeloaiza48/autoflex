@@ -13,6 +13,7 @@ const reservationSchema = z.object({
   startDate: z.coerce.date({ required_error: "La fecha de inicio es obligatoria." }),
   endDate: z.coerce.date({ required_error: "La fecha de devolución es obligatoria." }),
   vehicleId: z.string().refine(id => vehicles.some(v => v.id === id), { message: "Vehículo no válido." }),
+  userId: z.string(),
 }).refine((data) => data.endDate > data.startDate, {
   message: "La fecha de devolución debe ser posterior a la fecha de inicio.",
   path: ["endDate"],
@@ -26,6 +27,7 @@ export type State = {
     startDate?: string[];
     endDate?: string[];
     vehicleId?: string[];
+    userId?: string[];
   };
   message?: string | null;
   success: boolean;
@@ -39,6 +41,7 @@ export async function createReservation(prevState: State, formData: FormData): P
     startDate: formData.get("startDate"),
     endDate: formData.get("endDate"),
     vehicleId: formData.get("vehicleId"),
+    userId: formData.get("userId"),
   });
 
   if (!validatedFields.success) {
