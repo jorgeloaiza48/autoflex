@@ -4,7 +4,7 @@ import "dotenv/config";
 import { z } from "zod";
 import { vehicles } from "./data";
 import { db } from "@/lib/firebase.server";
-import { addDoc, collection } from "firebase/firestore";
+
 
 
 const reservationSchema = z.object({
@@ -54,7 +54,8 @@ export async function createReservation(prevState: State, formData: FormData): P
       ...validatedFields.data,
       createdAt: new Date(),
     };
-    await addDoc(collection(db, "reservas"), reservationData);
+  await db.collection("reservas").add(reservationData);
+
 
     return {
       message: "¡Reservación creada con éxito!",
