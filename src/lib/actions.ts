@@ -1,9 +1,11 @@
 "use server";
 
+import "dotenv/config";
 import { z } from "zod";
 import { vehicles } from "./data";
-import { db } from "./firebase";
+import { db } from "@/lib/firebase.server";
 import { addDoc, collection } from "firebase/firestore";
+
 
 const reservationSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
