@@ -2,6 +2,8 @@
 
 import { z } from "zod";
 import { vehicles } from "./data";
+import { db } from "./firebase";
+import { addDoc, collection } from "firebase/firestore";
 
 const reservationSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
@@ -45,15 +47,22 @@ export async function createReservation(prevState: State, formData: FormData): P
     };
   }
 
-  // Here you would typically save the data to your database (e.g., Firestore)
-  // For this example, we'll just log it and simulate success.
-  console.log("Reservation data:", validatedFields.data);
+  try {
+    const reservationData = {
+      ...validatedFields.data,
+      createdAt: new Date(),
+    };
+    await addDoc(collection(db, "reservas"), reservationData);
 
-  // Simulate a delay
-  await new Promise(resolve => setTimeout(resolve, 1000));
-
-  return {
-    message: "¡Reservación creada con éxito!",
-    success: true,
-  };
+    return {
+      message: "¡Reservación creada con éxito!",
+      success: true,
+    };
+  } catch (error) {
+    console.error("Error creating reservation:", error);
+    return {
+        message: "Ocurrió un error al guardar la reservación. Por favor, inténtalo de nuevo.",
+        success: false,
+    };
+  }
 }

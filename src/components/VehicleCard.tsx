@@ -29,7 +29,7 @@ export function VehicleCard({ vehicle }: VehicleCardProps) {
           {vehicle.description}
         </CardDescription>
         <div className="mt-4 font-semibold text-lg text-primary">
-          ${vehicle.pricePerDay} <span className="text-sm font-normal text-muted-foreground">/ día</span>
+          ${vehicle.pricePerDay} <span className="text-sm font-normal text-muted-foreground">por día</span>
         </div>
       </CardContent>
       <CardFooter className="p-6 pt-0">
