@@ -69,3 +69,36 @@ export async function createReservation(prevState: State, formData: FormData): P
     };
   }
 }
+
+export type AuthState = {
+  message: string;
+  success: boolean;
+};
+
+export async function getReservationsForUser(userId: string) {
+  try {
+    const reservationsSnapshot = await db.collection('reservas').where('userId', '==', userId).orderBy('createdAt', 'desc').get();
+    const reservations = reservationsSnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data(),
+      startDate: doc.data().startDate.toDate(),
+      endDate: doc.data().endDate.toDate(),
+      createdAt: doc.data().createdAt.toDate(),
+    }));
+
+    const populatedReservations = reservations.map(res => {
+        const vehicle = vehicles.find(v => v.id === res.vehicleId);
+        return {
+            ...res,
+            vehicleName: vehicle ? vehicle.name : 'Vehículo no encontrado',
+            vehicleModel: vehicle ? vehicle.model : '',
+            vehicleImage: vehicle ? vehicle.imageUrl : 'https://placehold.co/600x400'
+        }
+    });
+
+    return populatedReservations;
+  } catch (error) {
+    console.error("Error fetching reservations: ", error);
+    return [];
+  }
+}

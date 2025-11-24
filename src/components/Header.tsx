@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Car, Menu } from 'lucide-react';
+import { Car, Menu, LogOut, User, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/sheet';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
 
 const navLinks = [
   { href: '/', label: 'Inicio' },
@@ -19,6 +20,15 @@ const navLinks = [
 
 export function Header() {
   const pathname = usePathname();
+  const { user, logOut } = useAuth();
+
+  const handleLogout = async () => {
+    try {
+      await logOut();
+    } catch (error) {
+      console.error("Error logging out:", error);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -41,6 +51,17 @@ export function Header() {
                 {link.label}
               </Link>
             ))}
+             {user && (
+              <Link
+                href="/profile"
+                className={cn(
+                  'transition-colors hover:text-foreground/80',
+                  pathname === '/profile' ? 'text-foreground' : 'text-foreground/60'
+                )}
+              >
+                Mi Perfil
+              </Link>
+            )}
           </nav>
         </div>
 
@@ -72,6 +93,17 @@ export function Header() {
                         {link.label}
                       </Link>
                     ))}
+                     {user && (
+                      <Link
+                        href="/profile"
+                        className={cn(
+                          'transition-colors hover:text-foreground/80',
+                           pathname === '/profile' ? 'text-foreground font-semibold' : 'text-foreground/60'
+                        )}
+                      >
+                        Mi Perfil
+                      </Link>
+                    )}
                   </div>
                 </div>
               </SheetContent>
@@ -83,10 +115,33 @@ export function Header() {
             <span className="font-bold">AutoFlex</span>
           </Link>
 
-          <nav className="flex items-center">
-            <Button asChild className="bg-accent hover:bg-accent/90 text-accent-foreground">
-              <Link href="/book">Reservar Ahora</Link>
-            </Button>
+          <nav className="flex items-center gap-2">
+            {user ? (
+              <>
+                 <Button variant="ghost" size="icon" asChild>
+                  <Link href="/profile">
+                    <User />
+                    <span className="sr-only">Perfil</span>
+                  </Link>
+                </Button>
+                <Button variant="ghost" size="icon" onClick={handleLogout}>
+                  <LogOut />
+                  <span className="sr-only">Cerrar sesión</span>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="ghost" asChild>
+                  <Link href="/login">
+                    <LogIn className="mr-2"/>
+                    Iniciar Sesión
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/register">Regístrate</Link>
+                </Button>
+              </>
+            )}
           </nav>
         </div>
       </div>

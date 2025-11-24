@@ -17,6 +17,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+import { useRouter } from "next/navigation";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -30,6 +32,9 @@ function SubmitButton() {
 }
 
 export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: string }) {
+  const { user } = useAuth();
+  const router = useRouter();
+
   const initialState: State = { message: null, errors: {}, success: false };
   const [state, dispatch] = useActionState(createReservation, initialState);
   const { toast } = useToast();
@@ -43,6 +48,7 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
           description: state.message,
         });
         formRef.current?.reset();
+        router.push("/profile");
       } else {
         toast({
           variant: "destructive",
@@ -51,7 +57,36 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
         });
       }
     }
-  }, [state, toast]);
+  }, [state, toast, router]);
+
+  useEffect(() => {
+    if(!user) {
+        toast({
+            variant: "destructive",
+            title: "Acceso denegado",
+            description: "Debes iniciar sesión para hacer una reserva.",
+        });
+        router.push("/login");
+    }
+  }, [user, router, toast]);
+  
+
+  const action = (formData: FormData) => {
+    if (user) {
+        formData.append('userId', user.uid);
+        formData.append('email', user.email || '');
+    }
+    dispatch(formData);
+  };
+
+  if (!user) {
+    return (
+        <div className="flex justify-center items-center h-64">
+             <Loader2 className="mr-2 h-8 w-8 animate-spin" />
+             <p>Redireccionando a la página de inicio de sesión...</p>
+        </div>
+    )
+  }
 
   return (
     <Card className="w-full max-w-2xl mx-auto shadow-2xl">
@@ -60,17 +95,12 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
         <CardDescription>Completa el formulario para asegurar tu vehículo.</CardDescription>
       </CardHeader>
       <CardContent>
-        <form ref={formRef} action={dispatch} className="space-y-6">
+        <form ref={formRef} action={action} className="space-y-6">
+           <input type="hidden" name="email" value={user.email || ''} />
           <div className="space-y-2">
             <Label htmlFor="name">Nombre Completo</Label>
-            <Input id="name" name="name" placeholder="Ej: Juan Pérez" required />
+            <Input id="name" name="name" placeholder="Ej: Juan Pérez" required defaultValue={user.displayName || ''}/>
             {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" name="email" type="email" placeholder="Ej: juan.perez@email.com" required />
-            {state.errors?.email && <p className="text-sm font-medium text-destructive">{state.errors.email[0]}</p>}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
