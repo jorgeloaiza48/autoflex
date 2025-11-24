@@ -26,15 +26,21 @@ export default function ProfilePage() {
   }, [user, authLoading, router]);
 
   useEffect(() => {
-    if (user) {
-      const fetchReservations = async () => {
+    async function fetchReservations() {
+      if (user) {
         setLoadingReservations(true);
-        const userReservations = await getReservationsForUser(user.uid);
-        setReservations(userReservations);
-        setLoadingReservations(false);
-      };
-      fetchReservations();
+        try {
+            const userReservations = await getReservationsForUser(user.uid);
+            setReservations(userReservations);
+        } catch (error) {
+            console.error("Failed to fetch reservations:", error);
+        } finally {
+            setLoadingReservations(false);
+        }
+      }
     }
+    
+    fetchReservations();
   }, [user]);
 
   if (authLoading || !user) {

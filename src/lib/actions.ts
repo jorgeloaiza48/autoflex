@@ -5,8 +5,6 @@ import { z } from "zod";
 import { vehicles } from "./data";
 import { db } from "@/lib/firebase.server";
 
-
-
 const reservationSchema = z.object({
   name: z.string().min(2, { message: "El nombre debe tener al menos 2 caracteres." }),
   email: z.string().email({ message: "Por favor, introduce un email válido." }),
@@ -18,7 +16,6 @@ const reservationSchema = z.object({
   message: "La fecha de devolución debe ser posterior a la fecha de inicio.",
   path: ["endDate"],
 });
-
 
 export type State = {
   errors?: {
@@ -32,7 +29,6 @@ export type State = {
   message?: string | null;
   success: boolean;
 };
-
 
 export async function createReservation(prevState: State, formData: FormData): Promise<State> {
   const validatedFields = reservationSchema.safeParse({
@@ -57,8 +53,7 @@ export async function createReservation(prevState: State, formData: FormData): P
       ...validatedFields.data,
       createdAt: new Date(),
     };
-  await db.collection("reservas").add(reservationData);
-
+    await db.collection("reservas").add(reservationData);
 
     return {
       message: "¡Reservación creada con éxito!",
@@ -85,9 +80,10 @@ export async function getReservationsForUser(userId: string) {
       const data = doc.data();
       return {
         id: doc.id,
-        ...data,
+        name: data.name,
         startDate: data.startDate.toDate(),
         endDate: data.endDate.toDate(),
+        vehicleId: data.vehicleId,
         createdAt: data.createdAt.toDate(),
       };
     });

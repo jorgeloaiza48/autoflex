@@ -9,7 +9,7 @@ import {
     signInWithEmailAndPassword, 
     signOut 
 } from 'firebase/auth';
-import { app } from '@/lib/firebase'; // Asegúrate que la app de firebase se exporta desde aquí
+import { app } from '@/lib/firebase';
 import { Loader2 } from 'lucide-react';
 
 interface AuthContextType {
