@@ -7,7 +7,8 @@ import {
     User, 
     createUserWithEmailAndPassword, 
     signInWithEmailAndPassword, 
-    signOut 
+    signOut,
+    sendPasswordResetEmail
 } from 'firebase/auth';
 import { app } from '@/lib/firebase';
 import { Loader2 } from 'lucide-react';
@@ -18,6 +19,7 @@ interface AuthContextType {
   signUp: (email: string, pass: string) => Promise<any>;
   logIn: (email: string, pass: string) => Promise<any>;
   logOut: () => Promise<any>;
+  resetPassword: (email: string) => Promise<any>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -49,12 +51,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return signOut(auth);
   }
 
+  const resetPassword = (email: string) => {
+      return sendPasswordResetEmail(auth, email);
+  }
+
   const value = {
     user,
     loading,
     signUp,
     logIn,
-    logOut
+    logOut,
+    resetPassword
   };
 
   return (
