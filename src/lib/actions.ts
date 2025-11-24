@@ -13,7 +13,7 @@ const reservationSchema = z.object({
   startDate: z.coerce.date({ required_error: "La fecha de inicio es obligatoria." }),
   endDate: z.coerce.date({ required_error: "La fecha de devolución es obligatoria." }),
   vehicleId: z.string().refine(id => vehicles.some(v => v.id === id), { message: "Vehículo no válido." }),
-  userId: z.string(),
+  userId: z.string().min(1, { message: "El ID de usuario es obligatorio." }),
 }).refine((data) => data.endDate > data.startDate, {
   message: "La fecha de devolución debe ser posterior a la fecha de inicio.",
   path: ["endDate"],
@@ -81,13 +81,16 @@ export type AuthState = {
 export async function getReservationsForUser(userId: string) {
   try {
     const reservationsSnapshot = await db.collection('reservas').where('userId', '==', userId).orderBy('createdAt', 'desc').get();
-    const reservations = reservationsSnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-      startDate: doc.data().startDate.toDate(),
-      endDate: doc.data().endDate.toDate(),
-      createdAt: doc.data().createdAt.toDate(),
-    }));
+    const reservations = reservationsSnapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        startDate: data.startDate.toDate(),
+        endDate: data.endDate.toDate(),
+        createdAt: data.createdAt.toDate(),
+      };
+    });
 
     const populatedReservations = reservations.map(res => {
         const vehicle = vehicles.find(v => v.id === res.vehicleId);

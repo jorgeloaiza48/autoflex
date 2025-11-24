@@ -41,6 +41,17 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
+    if(!user) {
+        toast({
+            variant: "destructive",
+            title: "Acceso denegado",
+            description: "Debes iniciar sesión para hacer una reserva.",
+        });
+        router.push("/login");
+    }
+  }, [user, router, toast]);
+  
+  useEffect(() => {
     if (state.message) {
       if (state.success) {
         toast({
@@ -59,22 +70,9 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
     }
   }, [state, toast, router]);
 
-  useEffect(() => {
-    if(!user) {
-        toast({
-            variant: "destructive",
-            title: "Acceso denegado",
-            description: "Debes iniciar sesión para hacer una reserva.",
-        });
-        router.push("/login");
-    }
-  }, [user, router, toast]);
-  
-
   const action = (formData: FormData) => {
     if (user) {
         formData.append('userId', user.uid);
-        formData.append('email', user.email || '');
     }
     dispatch(formData);
   };
@@ -97,6 +95,7 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
       <CardContent>
         <form ref={formRef} action={action} className="space-y-6">
            <input type="hidden" name="email" value={user.email || ''} />
+           {user && <input type="hidden" name="userId" value={user.uid} />}
           <div className="space-y-2">
             <Label htmlFor="name">Nombre Completo</Label>
             <Input id="name" name="name" placeholder="Ej: Juan Pérez" required defaultValue={user.displayName || ''}/>
