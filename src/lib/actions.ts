@@ -249,6 +249,9 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         
         if (imageFile) {
             newImageUrl = await uploadFileToStorage(imageFile);
+            if (oldImageUrl && newImageUrl !== oldImageUrl) {
+                await deleteFileFromStorage(oldImageUrl);
+            }
         }
         
         const vehicleData = {
@@ -263,9 +266,6 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         if (id) {
             const vehicleRef = db.collection("vehicles").doc(id);
             await vehicleRef.update(vehicleData);
-            if (oldImageUrl && newImageUrl !== oldImageUrl) {
-                await deleteFileFromStorage(oldImageUrl);
-            }
         } else {
             await db.collection("vehicles").add(vehicleData);
         }
@@ -326,3 +326,5 @@ export async function getVehicles(): Promise<Vehicle[]> {
         return [];
     }
 }
+
+    
