@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
@@ -14,7 +15,7 @@ const app = getApps().length
   ? getApps()[0]
   : initializeApp({
       credential: cert(serviceAccount),
-      storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+      storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
     });
 
 export const db = getFirestore(app);
