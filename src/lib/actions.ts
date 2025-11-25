@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/firebase.server";
 import type { Vehicle } from "./types";
 import { getStorage } from "firebase-admin/storage";
-import { getDownloadURL } from "firebase-admin/storage";
 
 
 // Reservation Schemas and Actions
@@ -175,21 +174,23 @@ export type VehicleState = {
     success: boolean;
 };
 
-async function uploadFileToStorage(file: File) {
+async function uploadFileToStorage(file: File): Promise<string> {
     const bucket = getStorage().bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
     const fileName = `vehicles/${Date.now()}-${file.name}`;
-    const storageRef = bucket.file(fileName);
+    const storageFile = bucket.file(fileName);
     
     const fileBuffer = Buffer.from(await file.arrayBuffer());
 
-    await storageRef.save(fileBuffer, {
+    await storageFile.save(fileBuffer, {
         metadata: {
             contentType: file.type,
         },
     });
 
-    const publicUrl = await getDownloadURL(storageRef);
-    return publicUrl;
+    // Get the public URL. This makes the file publicly readable.
+    await storageFile.makePublic();
+    
+    return storageFile.publicUrl();
 }
 
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
@@ -265,7 +266,11 @@ export async function deleteVehicle(vehicleId: string) {
             try {
                 // Create a reference to the file to delete from the URL
                 const bucket = getStorage().bucket();
-                const file = bucket.file(new URL(vehicle.imageUrl).pathname.split('/').pop()!);
+                // We need to get the object name from the URL
+                const url = new URL(vehicle.imageUrl);
+                // The pathname is /<bucket-name>/<object-name>, so we need to remove the first part
+                const pathName = url.pathname.substring(url.pathname.indexOf('/', 1) + 1);
+                const file = bucket.file(decodeURIComponent(pathName));
                 await file.delete();
             } catch (storageError: any) {
                  if (storageError.code !== 404) {
