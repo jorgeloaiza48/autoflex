@@ -175,25 +175,44 @@ export type VehicleState = {
 };
 
 async function uploadFileToStorage(file: Blob): Promise<string> {
-  const bucket = getStorage().bucket();
+    const bucket = getStorage().bucket();
+    const fileName = `vehicles/${Date.now()}-${Math.random().toString(36).substring(2)}`;
+    const storageFile = bucket.file(fileName);
+    const buffer = Buffer.from(await file.arrayBuffer());
 
-  const fileName = `vehicles/${Date.now()}-${Math.random().toString(36).substring(2)}`; 
-  const storageFile = bucket.file(fileName);
+    await storageFile.save(buffer, {
+        metadata: {
+            contentType: file.type,
+        },
+    });
 
-  const buffer = Buffer.from(await file.arrayBuffer());
+    const [url] = await storageFile.getSignedUrl({
+        action: 'read',
+        expires: '03-09-2491', // Far future date
+    });
 
-  await storageFile.save(buffer, {
-    metadata: {
-      contentType: file.type,
-    },
-  });
+    return url;
+}
 
-  const [url] = await storageFile.getSignedUrl({
-    action: "read",
-    expires: "03-09-2491",
-  });
+async function deleteFileFromStorage(fileUrl: string): Promise<void> {
+    if (!fileUrl) return;
 
-  return url;
+    try {
+        const bucket = getStorage().bucket();
+        // Extract the file path from the URL
+        const url = new URL(fileUrl);
+        // The pathname is encoded, so we need to decode it. It looks like /v0/b/bucket-name/o/path%2Fto%2Ffile.jpg
+        const decodedPath = decodeURIComponent(url.pathname);
+        const filePath = decodedPath.split('/o/')[1];
+
+        if (filePath) {
+            const file = bucket.file(filePath);
+            await file.delete();
+        }
+    } catch (error) {
+        console.error("Error deleting file from storage:", error);
+        // Don't throw, just log the error
+    }
 }
 
 
@@ -201,20 +220,27 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
     const id = formData.get("id") as string | undefined;
     const imageFile = formData.get("imageFile") as Blob | null;
     let imageUrl = formData.get("imageUrl") as string | null;
+    const oldImageUrl = formData.get("imageUrl") as string | null;
 
     try {
         if (imageFile && imageFile.size > 0) {
             const validatedFile = fileSchema.safeParse({ file: imageFile });
-             if (!validatedFile.success) {
+            if (!validatedFile.success) {
                 return {
                     errors: validatedFile.error.issues,
                     message: "Error de validación del archivo.",
                     success: false,
                 };
             }
+            // Upload new image
             imageUrl = await uploadFileToStorage(imageFile);
+
+            // If it's an edit and there was an old image, delete it
+            if (id && oldImageUrl) {
+                await deleteFileFromStorage(oldImageUrl);
+            }
         } else if (!id && !imageUrl) {
-             return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
+            return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
         }
 
         const validatedFields = vehicleSchema.safeParse({
@@ -222,11 +248,15 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
             model: formData.get("model"),
             pricePerDay: formData.get("pricePerDay"),
             description: formData.get("description"),
-            imageUrl: imageUrl,
+            imageUrl: imageUrl, // Use the potentially new imageUrl
             imageHint: formData.get("imageHint"),
         });
 
-         if (!validatedFields.success) {
+        if (!validatedFields.success) {
+            // If validation fails and we uploaded a new image, we should delete it to avoid orphans
+            if (imageUrl && imageUrl !== oldImageUrl) {
+                await deleteFileFromStorage(imageUrl);
+            }
             return {
                 errors: validatedFields.error.issues,
                 message: "Error de validación.",
@@ -246,11 +276,15 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         revalidatePath("/admin");
         revalidatePath("/catalog");
         revalidatePath("/");
-        
+
         return { message: `Vehículo ${id ? 'actualizado' : 'creado'} con éxito.`, success: true };
 
     } catch (error) {
         console.error("Error upserting vehicle:", error);
+        // If there's an error during DB operation, and we uploaded a new image, delete it.
+        if (imageUrl && imageUrl !== oldImageUrl) {
+            await deleteFileFromStorage(imageUrl);
+        }
         return { message: "Error al guardar el vehículo.", success: false };
     }
 }
@@ -263,33 +297,9 @@ export async function deleteVehicle(vehicleId: string) {
         const vehicle = await getVehicleById(vehicleId);
 
         if (vehicle?.imageUrl) {
-            try {
-                const bucket = getStorage().bucket();
-                // Extract file path from the signed URL
-                const url = new URL(vehicle.imageUrl);
-                // The pathname is /<bucket-name>/<file-path>.
-                const fullPath = decodeURIComponent(url.pathname);
-
-                // Remove the leading slash and the bucket name from the path
-                const bucketName = bucket.name;
-                const filePathInBucket = fullPath.startsWith(`/${bucketName}/`) 
-                    ? fullPath.substring(`/${bucketName}/`.length) 
-                    : fullPath.substring(1); // Fallback for different URL structures
-
-                if (filePathInBucket) {
-                    const file = bucket.file(filePathInBucket);
-                    await file.delete();
-                } else {
-                     console.warn("Could not determine file path from URL:", vehicle.imageUrl);
-                }
-            } catch (storageError: any) {
-                 // If the file doesn't exist, we don't need to throw an error.
-                 if (storageError.code !== 404) {
-                     console.warn("Could not delete file from storage:", storageError.message);
-                 }
-            }
+            await deleteFileFromStorage(vehicle.imageUrl);
         }
-        
+
         await db.collection("vehicles").doc(vehicleId).delete();
 
         revalidatePath("/admin");
