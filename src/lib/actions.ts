@@ -158,16 +158,17 @@ const vehicleFormSchema = z.object({
   description: z.string().min(10, "La descripción debe tener al menos 10 caracteres."),
   imageHint: z.string().min(2, "Las palabras clave de la imagen son requeridas."),
   imageFile: z.instanceof(File)
-    .refine((file) => file.size <= MAX_FILE_SIZE, `El tamaño máximo es 5MB.`)
+    .optional()
+    .refine((file) => !file || file.size <= MAX_FILE_SIZE, `El tamaño máximo es 5MB.`)
     .refine(
-      (file) => ACCEPTED_IMAGE_TYPES.includes(file.type),
+      (file) => !file || ACCEPTED_IMAGE_TYPES.includes(file.type),
       "Solo se permiten formatos .jpg, .jpeg, .png y .webp."
-    ).or(z.literal("")),
+    ),
 });
 
 
 export type VehicleState = {
-    errors?: z.ZodError['formErrors']['fieldErrors'];
+    errors?: z.ZodError<typeof vehicleFormSchema>['formErrors']['fieldErrors'];
     message?: string | null;
     success: boolean;
 };
@@ -220,7 +221,7 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         pricePerDay: formData.get("pricePerDay"),
         description: formData.get("description"),
         imageHint: formData.get("imageHint"),
-        imageFile: formData.get("imageFile") || "",
+        imageFile: formData.get("imageFile") instanceof File && (formData.get("imageFile") as File).size > 0 ? formData.get("imageFile") : undefined,
     };
 
     const validatedFields = vehicleFormSchema.safeParse(rawData);
@@ -238,15 +239,16 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
     let newImageUrl: string | undefined = oldImageUrl;
     
     try {
-        // Only do file operations if everything else is valid
-        if (imageFile instanceof File && imageFile.size > 0) {
+        if (!id && !imageFile) {
+            return { 
+               errors: { imageFile: ["La imagen es requerida para crear un nuevo vehículo."] },
+               message: "Se requiere una imagen.",
+               success: false
+           };
+       }
+        
+        if (imageFile) {
             newImageUrl = await uploadFileToStorage(imageFile);
-        } else if (!id) {
-             return { 
-                errors: { imageFile: ["La imagen es requerida para crear un nuevo vehículo."] },
-                message: "Se requiere una imagen.",
-                success: false
-            };
         }
         
         const vehicleData = {
@@ -261,7 +263,7 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         if (id) {
             const vehicleRef = db.collection("vehicles").doc(id);
             await vehicleRef.update(vehicleData);
-            if (oldImageUrl && newImageUrl !== oldImageUrl && imageFile instanceof File) {
+            if (oldImageUrl && newImageUrl !== oldImageUrl) {
                 await deleteFileFromStorage(oldImageUrl);
             }
         } else {
@@ -276,10 +278,14 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
 
     } catch (error) {
         console.error("Error upserting vehicle:", error);
+        
+        // Cleanup new image if upload succeeded but db operation failed
         if (newImageUrl && newImageUrl !== oldImageUrl) {
             await deleteFileFromStorage(newImageUrl);
         }
-        return { message: "Error al guardar el vehículo.", success: false };
+
+        const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
+        return { message: `Error al guardar el vehículo: ${errorMessage}`, success: false };
     }
 }
 
@@ -302,7 +308,8 @@ export async function deleteVehicle(vehicleId: string) {
         return { message: "Vehículo eliminado con éxito.", success: true };
     } catch (error) {
         console.error("Error deleting vehicle:", error);
-        return { message: "Error al eliminar el vehículo.", success: false };
+        const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
+        return { message: `Error al eliminar el vehículo: ${errorMessage}`, success: false };
     }
 }
 
