@@ -110,6 +110,9 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
           accept="image/png, image/jpeg, image/webp"
           onChange={handleImageChange}
         />
+         <p className="text-xs text-muted-foreground">
+          Tamaño máximo: 5MB. Formatos: .jpg, .png, .webp.
+        </p>
         {imagePreview && (
           <div className="mt-4 relative w-full aspect-video">
             <Image
