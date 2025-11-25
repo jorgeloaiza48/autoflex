@@ -1,3 +1,4 @@
+
 "use server";
 
 import "dotenv/config";
@@ -145,27 +146,27 @@ export async function getAllReservations() {
     }
 }
 
-const fileSchema = z.object({
-  file: z
-    .any()
-    .refine((file) => file?.size > 0, "Se requiere una imagen.")
-    .refine((file) => file?.size <= 5 * 1024 * 1024, `El tamaño máximo del archivo es 5MB.`)
-    .refine(
-      (file) => ["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file?.type),
-      "Solo se permiten formatos .jpg, .jpeg, .png y .webp."
-    ).optional(),
-});
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
-
-const vehicleSchema = z.object({
+const vehicleFormSchema = z.object({
   id: z.string().optional(),
+  oldImageUrl: z.string().optional(),
   name: z.string().min(3, "El nombre debe tener al menos 3 caracteres."),
   model: z.string().min(1, "El modelo es requerido."),
   pricePerDay: z.coerce.number().positive("El precio debe ser un número positivo."),
   description: z.string().min(10, "La descripción debe tener al menos 10 caracteres."),
-  imageUrl: z.string().url("Debe ser una URL de imagen válida."),
   imageHint: z.string().min(2, "El hint de la imagen es requerido."),
+  imageFile: z
+    .any()
+    .refine((file) => !file || file.size > 0, "File is required.")
+    .refine((file) => !file || file.size <= MAX_FILE_SIZE, `El tamaño máximo es 5MB.`)
+    .refine(
+      (file) => !file || ACCEPTED_IMAGE_TYPES.includes(file.type),
+      "Solo se permiten formatos .jpg, .jpeg, .png y .webp."
+    ).optional(),
 });
+
 
 export type VehicleState = {
     errors?: z.ZodIssue[];
@@ -187,7 +188,7 @@ async function uploadFileToStorage(file: Blob): Promise<string> {
 
     const [url] = await storageFile.getSignedUrl({
         action: 'read',
-        expires: '03-09-2491',
+        expires: '03-09-2491', // Far-future expiration date
     });
 
     return url;
@@ -199,8 +200,6 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
     try {
         const bucket = storage.bucket();
         // Extract the path from the URL.
-        // Example URL: https://storage.googleapis.com/[BUCKET_NAME]/vehicles%2F1721...
-        // We need to get the part after the bucket name, and decode it.
         const urlObject = new URL(fileUrl);
         const filePath = decodeURIComponent(urlObject.pathname.split('/').slice(2).join('/'));
 
@@ -209,66 +208,60 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
             await file.delete();
         }
     } catch (error) {
-        // Log the error but don't re-throw, as we don't want to block the main operation
-        // if for some reason the old file can't be deleted.
         console.error("Error deleting file from storage:", error);
     }
 }
 
 
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
-    const id = formData.get("id") as string | null;
-    const imageFile = formData.get("imageFile") as Blob | null;
-    const oldImageUrl = formData.get("oldImageUrl") as string | null;
-    let imageUrl = oldImageUrl;
+    const rawData = {
+        id: formData.get("id") || undefined,
+        oldImageUrl: formData.get("oldImageUrl") || undefined,
+        name: formData.get("name"),
+        model: formData.get("model"),
+        pricePerDay: formData.get("pricePerDay"),
+        description: formData.get("description"),
+        imageHint: formData.get("imageHint"),
+        imageFile: formData.get("imageFile"),
+    };
 
+    const validatedFields = vehicleFormSchema.safeParse(rawData);
+
+    if (!validatedFields.success) {
+        return {
+            errors: validatedFields.error.issues,
+            message: "Error de validación.",
+            success: false,
+        };
+    }
+    
+    const { id, name, model, pricePerDay, description, imageHint, oldImageUrl } = validatedFields.data;
+    const imageFile = rawData.imageFile as Blob | null;
+
+    let newImageUrl: string | undefined = oldImageUrl;
+    
     try {
         if (imageFile && imageFile.size > 0) {
-            const validatedFile = fileSchema.safeParse({ file: imageFile });
-            if (!validatedFile.success) {
-                return {
-                    errors: validatedFile.error.issues,
-                    message: "Error de validación del archivo.",
-                    success: false,
-                };
-            }
-
-            imageUrl = await uploadFileToStorage(imageFile);
-
-            if (id && oldImageUrl) {
-                // If it's an edit and there was an old image, delete it.
-                await deleteFileFromStorage(oldImageUrl);
-            }
+            newImageUrl = await uploadFileToStorage(imageFile);
         } else if (!id) {
-            // If it's a new vehicle and no image is provided
-            return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
+             return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
         }
-
-        const validatedFields = vehicleSchema.safeParse({
-            name: formData.get("name"),
-            model: formData.get("model"),
-            pricePerDay: formData.get("pricePerDay"),
-            description: formData.get("description"),
-            imageUrl: imageUrl, 
-            imageHint: formData.get("imageHint"),
-        });
-
-        if (!validatedFields.success) {
-            if (imageUrl && imageUrl !== oldImageUrl) {
-                await deleteFileFromStorage(imageUrl);
-            }
-            return {
-                errors: validatedFields.error.issues,
-                message: "Error de validación.",
-                success: false,
-            };
-        }
-
-        const vehicleData = validatedFields.data;
+        
+        const vehicleData = {
+            name,
+            model,
+            pricePerDay,
+            description,
+            imageUrl: newImageUrl,
+            imageHint,
+        };
 
         if (id) {
             const vehicleRef = db.collection("vehicles").doc(id);
             await vehicleRef.update(vehicleData);
+            if (oldImageUrl && newImageUrl !== oldImageUrl) {
+                await deleteFileFromStorage(oldImageUrl);
+            }
         } else {
             await db.collection("vehicles").add(vehicleData);
         }
@@ -281,8 +274,9 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
 
     } catch (error) {
         console.error("Error upserting vehicle:", error);
-        if (imageUrl && imageUrl !== oldImageUrl) {
-            await deleteFileFromStorage(imageUrl);
+        // If upload succeeded but something else failed, delete the new image.
+        if (newImageUrl && newImageUrl !== oldImageUrl) {
+            await deleteFileFromStorage(newImageUrl);
         }
         return { message: "Error al guardar el vehículo.", success: false };
     }
@@ -324,3 +318,5 @@ export async function getVehicles(): Promise<Vehicle[]> {
         return [];
     }
 }
+
+    
