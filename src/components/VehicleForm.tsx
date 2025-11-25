@@ -69,13 +69,13 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
       <div className="space-y-2">
         <Label htmlFor="name">Nombre del Vehículo</Label>
         <Input id="name" name="name" defaultValue={vehicle?.name} required />
-        {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name[0]}</p>}
+        {state.errors?.name && <p className="text-sm font-medium text-destructive">{state.errors.name}</p>}
       </div>
 
       <div className="space-y-2">
         <Label htmlFor="model">Modelo</Label>
         <Input id="model" name="model" defaultValue={vehicle?.model} required />
-         {state.errors?.model && <p className="text-sm font-medium text-destructive">{state.errors.model[0]}</p>}
+         {state.errors?.model && <p className="text-sm font-medium text-destructive">{state.errors.model}</p>}
       </div>
 
       <div className="space-y-2">
@@ -87,7 +87,7 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
           defaultValue={vehicle?.pricePerDay}
           required
         />
-        {state.errors?.pricePerDay && <p className="text-sm font-medium text-destructive">{state.errors.pricePerDay[0]}</p>}
+        {state.errors?.pricePerDay && <p className="text-sm font-medium text-destructive">{state.errors.pricePerDay}</p>}
       </div>
 
       <div className="space-y-2">
@@ -98,7 +98,7 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
           defaultValue={vehicle?.description}
           required
         />
-        {state.errors?.description && <p className="text-sm font-medium text-destructive">{state.errors.description[0]}</p>}
+        {state.errors?.description && <p className="text-sm font-medium text-destructive">{state.errors.description}</p>}
       </div>
 
       <div className="space-y-2">
@@ -123,7 +123,7 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
             />
           </div>
         )}
-        {state.errors?.imageFile && <p className="text-sm font-medium text-destructive">{state.errors.imageFile[0]}</p>}
+        {state.errors?.imageFile && <p className="text-sm font-medium text-destructive">{state.errors.imageFile}</p>}
       </div>
 
       <div className="space-y-2">
@@ -137,7 +137,7 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
         <p className="text-xs text-muted-foreground">
           Dos palabras en inglés (ej: “red sportscar”).
         </p>
-         {state.errors?.imageHint && <p className="text-sm font-medium text-destructive">{state.errors.imageHint[0]}</p>}
+         {state.errors?.imageHint && <p className="text-sm font-medium text-destructive">{state.errors.imageHint}</p>}
       </div>
 
       <Button type="submit" className="w-full" disabled={isPending}>
