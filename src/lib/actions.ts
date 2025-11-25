@@ -175,7 +175,8 @@ export type VehicleState = {
 };
 
 async function uploadFileToStorage(file: File): Promise<string> {
-    const bucket = getStorage().bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
+    const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+    const bucket = getStorage().bucket(bucketName);
     const fileName = `vehicles/${Date.now()}-${file.name}`;
     const storageFile = bucket.file(fileName);
     
@@ -187,10 +188,9 @@ async function uploadFileToStorage(file: File): Promise<string> {
         },
     });
 
-    // Get the public URL. This makes the file publicly readable.
-    await storageFile.makePublic();
-    
-    return storageFile.publicUrl();
+    // Firebase Storage URLs for public files follow a predictable format.
+    // This avoids needing to make an extra API call to get the download URL.
+    return `https://storage.googleapis.com/${bucketName}/${fileName}`;
 }
 
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
@@ -264,13 +264,13 @@ export async function deleteVehicle(vehicleId: string) {
 
         if (vehicle?.imageUrl) {
             try {
-                // Create a reference to the file to delete from the URL
-                const bucket = getStorage().bucket();
-                // We need to get the object name from the URL
+                const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+                const bucket = getStorage().bucket(bucketName);
+                // Extract file path from the URL
                 const url = new URL(vehicle.imageUrl);
-                // The pathname is /<bucket-name>/<object-name>, so we need to remove the first part
-                const pathName = url.pathname.substring(url.pathname.indexOf('/', 1) + 1);
-                const file = bucket.file(decodeURIComponent(pathName));
+                // The path is /<bucket-name>/<file-path>, so we skip the first part.
+                const filePath = url.pathname.substring(`/${bucketName}/`.length);
+                const file = bucket.file(decodeURIComponent(filePath));
                 await file.delete();
             } catch (storageError: any) {
                  if (storageError.code !== 404) {
@@ -295,7 +295,7 @@ export async function getVehicles(): Promise<Vehicle[]> {
     try {
         const snapshot = await db.collection("vehicles").get();
         if (snapshot.empty) {
-            return []; // Return empty array if no vehicles found. Seeding is no longer needed here.
+            return [];
         }
         const dbVehicles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vehicle));
         return dbVehicles;
