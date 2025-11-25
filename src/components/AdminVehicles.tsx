@@ -77,7 +77,7 @@ export function AdminVehicles() {
                 </CardDescription>
             </div>
             <Button onClick={handleAddNew}>
-                <PlusCircle className="mr-2" />
+                <PlusCircle className="mr-2 h-4 w-4" />
                 Agregar Vehículo
             </Button>
         </CardHeader>
@@ -119,9 +119,9 @@ export function AdminVehicles() {
                             </DropdownMenuItem>
                              <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                        <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-                                        <span className="text-destructive">Eliminar</span>
+                                     <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <span>Eliminar</span>
                                     </DropdownMenuItem>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
@@ -133,7 +133,12 @@ export function AdminVehicles() {
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
                                     <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDelete(vehicle.id)}>Continuar</AlertDialogAction>
+                                    <AlertDialogAction
+                                        className="bg-destructive hover:bg-destructive/90"
+                                        onClick={() => handleDelete(vehicle.id)}
+                                    >
+                                        Continuar
+                                    </AlertDialogAction>
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
                             </AlertDialog>
