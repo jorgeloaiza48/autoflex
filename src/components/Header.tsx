@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Car, Menu, LogOut, User, LogIn } from 'lucide-react';
+import { Car, Menu, LogOut, User, LogIn, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -18,9 +18,13 @@ const navLinks = [
   { href: '/book', label: 'Reservar' },
 ];
 
+const adminId = process.env.NEXT_PUBLIC_FIREBASE_ADMIN_ID;
+
+
 export function Header() {
   const pathname = usePathname();
   const { user, logOut } = useAuth();
+  const isAdmin = user && user.uid === adminId;
 
   const handleLogout = async () => {
     try {
@@ -60,6 +64,17 @@ export function Header() {
                 )}
               >
                 Mi Perfil
+              </Link>
+            )}
+            {isAdmin && (
+                <Link
+                href="/admin"
+                className={cn(
+                  'transition-colors hover:text-foreground/80',
+                  pathname === '/admin' ? 'text-foreground' : 'text-foreground/60'
+                )}
+              >
+                Admin
               </Link>
             )}
           </nav>
@@ -104,6 +119,17 @@ export function Header() {
                         Mi Perfil
                       </Link>
                     )}
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        className={cn(
+                          'transition-colors hover:text-foreground/80',
+                           pathname === '/admin' ? 'text-foreground font-semibold' : 'text-foreground/60'
+                        )}
+                      >
+                        Admin
+                      </Link>
+                    )}
                   </div>
                 </div>
               </SheetContent>
@@ -118,6 +144,14 @@ export function Header() {
           <nav className="flex items-center gap-2">
             {user ? (
               <>
+                 {isAdmin && (
+                    <Button variant="ghost" size="icon" asChild>
+                        <Link href="/admin">
+                            <ShieldCheck />
+                            <span className="sr-only">Admin</span>
+                        </Link>
+                    </Button>
+                 )}
                  <Button variant="ghost" size="icon" asChild>
                   <Link href="/profile">
                     <User />

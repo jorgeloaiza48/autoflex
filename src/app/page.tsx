@@ -1,12 +1,17 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { featuredVehicles, getHeroImage } from '@/lib/data';
+import { getHeroImage } from '@/lib/data';
+import { getVehicles } from '@/lib/actions';
 import { ArrowRight, Search, Calendar, Car } from 'lucide-react';
 import { VehicleCard } from '@/components/VehicleCard';
 
-export default function Home() {
+export const revalidate = 60; // Revalidate every 60 seconds
+
+export default async function Home() {
   const heroImage = getHeroImage();
+  const vehicles = await getVehicles();
+  const featuredVehicles = vehicles.slice(0, 3);
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -85,11 +90,15 @@ export default function Home() {
                 Una selección de nuestros autos más populares, listos para ti.
               </p>
             </div>
-            <div className="mt-12 grid gap-8 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-              {featuredVehicles.map((vehicle) => (
-                <VehicleCard key={vehicle.id} vehicle={vehicle} />
-              ))}
-            </div>
+            {featuredVehicles.length > 0 ? (
+                <div className="mt-12 grid gap-8 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                {featuredVehicles.map((vehicle) => (
+                    <VehicleCard key={vehicle.id} vehicle={vehicle} />
+                ))}
+                </div>
+            ) : (
+                <p className="mt-12 text-center text-muted-foreground">No hay vehículos destacados disponibles.</p>
+            )}
             <div className="mt-12 text-center">
               <Button asChild size="lg" variant="outline">
                 <Link href="/catalog">

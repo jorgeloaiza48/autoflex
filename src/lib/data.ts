@@ -1,5 +1,6 @@
 import type { Vehicle } from './types';
 import { PlaceHolderImages } from './placeholder-images';
+import { getVehicles } from './actions';
 
 const getImage = (id: string) => {
     const img = PlaceHolderImages.find(p => p.id === id);
@@ -72,7 +73,19 @@ export const vehicles: Vehicle[] = [
   },
 ];
 
-export const featuredVehicles = vehicles.slice(0, 3);
+export let featuredVehicles = vehicles.slice(0, 3);
+
+// This function now depends on the database, so it must be async.
+// However, to avoid breaking components that use it synchronously,
+// we will fetch the data and update the module-level variables.
+// This is a common pattern for data that changes infrequently.
+async function updateVehicles() {
+    const dbVehicles = await getVehicles();
+    featuredVehicles = dbVehicles.slice(0,3);
+}
+
+// updateVehicles();
+
 
 export const getVehicleById = (id: string): Vehicle | undefined => {
   return vehicles.find(v => v.id === id);

@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { vehicles } from '@/lib/data';
+import { getVehicles } from '@/lib/actions';
 import { VehicleCard } from '@/components/VehicleCard';
 
 export const metadata: Metadata = {
@@ -7,7 +7,12 @@ export const metadata: Metadata = {
   description: 'Explora nuestra completa gama de vehículos de alquiler. Encuentra el auto perfecto para tu próximo viaje.',
 };
 
-export default function CatalogPage() {
+// Revalidate every 60 seconds to catch updates from the admin panel
+export const revalidate = 60;
+
+export default async function CatalogPage() {
+  const vehicles = await getVehicles();
+
   return (
     <div className="container mx-auto py-12 md:py-16">
       <div className="text-center mb-12">
@@ -18,11 +23,15 @@ export default function CatalogPage() {
           Calidad, confort y estilo en cada uno de nuestros autos. Elige el tuyo.
         </p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {vehicles.map((vehicle) => (
-          <VehicleCard key={vehicle.id} vehicle={vehicle} />
-        ))}
-      </div>
+      {vehicles.length > 0 ? (
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {vehicles.map((vehicle) => (
+              <VehicleCard key={vehicle.id} vehicle={vehicle} />
+            ))}
+        </div>
+      ) : (
+        <p className="text-center text-muted-foreground">No hay vehículos disponibles en este momento.</p>
+      )}
     </div>
   );
 }
