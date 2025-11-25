@@ -5,7 +5,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/firebase.server";
 import type { Vehicle } from "./types";
-import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from "firebase-admin/storage";
+import { getStorage } from "firebase-admin/storage";
+import { getDownloadURL } from "firebase-admin/storage";
 
 
 // Reservation Schemas and Actions
