@@ -51,7 +51,7 @@ export function VehicleForm({
         description: state.message,
       });
       onSuccess();
-    } else if (state.message && state.errors) {
+    } else if (state.message && !state.success) { // Show toast only on actual errors, not just validation fails
        toast({
         variant: 'destructive',
         title: 'Error al guardar',
