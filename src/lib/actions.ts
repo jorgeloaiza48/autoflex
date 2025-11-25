@@ -175,8 +175,7 @@ export type VehicleState = {
 };
 
 async function uploadFileToStorage(file: File): Promise<string> {
-    const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-    const bucket = getStorage().bucket(bucketName);
+    const bucket = getStorage().bucket();
     const fileName = `vehicles/${Date.now()}-${file.name}`;
     const storageFile = bucket.file(fileName);
     
@@ -188,9 +187,13 @@ async function uploadFileToStorage(file: File): Promise<string> {
         },
     });
 
-    // Firebase Storage URLs for public files follow a predictable format.
-    // This avoids needing to make an extra API call to get the download URL.
-    return `https://storage.googleapis.com/${bucketName}/${fileName}`;
+    const [url] = await storageFile.getSignedUrl({
+      action: 'read',
+      // Set a long expiration date
+      expires: '03-09-2491', 
+    });
+
+    return url;
 }
 
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
@@ -264,17 +267,22 @@ export async function deleteVehicle(vehicleId: string) {
 
         if (vehicle?.imageUrl) {
             try {
-                const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-                const bucket = getStorage().bucket(bucketName);
-                // Extract file path from the URL
+                // The admin SDK's bucket doesn't need a name if it's the default one.
+                const bucket = getStorage().bucket();
+                // Extract file path from the URL. Storage URLs can have query params.
                 const url = new URL(vehicle.imageUrl);
-                // The path is /<bucket-name>/<file-path>, so we skip the first part.
-                const filePath = url.pathname.substring(`/${bucketName}/`.length);
-                const file = bucket.file(decodeURIComponent(filePath));
+                // The pathname is /<bucket-name>/<file-path>. We need to remove the leading slash.
+                const filePath = decodeURIComponent(url.pathname).substring(1);
+                
+                // The filename in the bucket is the path after the bucket name
+                const bucketName = bucket.name;
+                const fileNameInBucket = filePath.replace(`${bucketName}/`, '');
+
+                const file = bucket.file(fileNameInBucket);
                 await file.delete();
             } catch (storageError: any) {
                  if (storageError.code !== 404) {
-                     console.warn("Could not delete file from storage, it might not exist or the path is wrong:", storageError.message);
+                     console.warn("Could not delete file from storage:", storageError.message);
                  }
             }
         }
