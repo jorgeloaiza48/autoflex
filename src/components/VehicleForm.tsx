@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import Image from 'next/image';
-import { upsertVehicle, VehicleState } from '@/lib/actions';
+import { upsertVehicle, type VehicleState } from '@/lib/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -72,19 +72,15 @@ export function VehicleForm({
                 description: state.message,
             });
             onSuccess();
-        } else if (!state.success && state.errors) {
-            // This handles validation errors, we don't show a toast for these
-            // as they are displayed inline in the form.
         } else if (!state.success) {
-            // This handles generic errors (e.g., from the catch block)
-            toast({
+             toast({
                 variant: 'destructive',
                 title: 'Error al guardar',
-                description: state.message,
+                description: state.message || "Ocurrió un error desconocido.",
             });
         }
     }
-}, [state, onSuccess, toast]);
+  }, [state, onSuccess, toast]);
 
   return (
     <form ref={formRef} action={formAction} className="grid gap-6 py-4">
@@ -143,7 +139,7 @@ export function VehicleForm({
                 <Card className="w-32 h-20 relative overflow-hidden">
                     <CardContent className="p-0 h-full">
                     {imagePreview ? (
-                        <Image src={imagePreview} alt="Vista previa" layout="fill" objectFit="cover" />
+                        <Image src={imagePreview} alt="Vista previa" fill objectFit="cover" />
                     ) : (
                         <div className="w-full h-full bg-muted flex items-center justify-center text-xs text-muted-foreground">
                             Sin imagen
