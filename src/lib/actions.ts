@@ -198,22 +198,26 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
 
     try {
         const bucket = storage.bucket();
-        const url = new URL(fileUrl);
-        const decodedPath = decodeURIComponent(url.pathname);
-        const filePath = decodedPath.split(`/o/`)[1];
+        // Extract the path from the URL.
+        // Example URL: https://storage.googleapis.com/[BUCKET_NAME]/vehicles%2F1721...
+        // We need to get the part after the bucket name, and decode it.
+        const urlObject = new URL(fileUrl);
+        const filePath = decodeURIComponent(urlObject.pathname.split('/').slice(2).join('/'));
 
         if (filePath) {
             const file = bucket.file(filePath);
             await file.delete();
         }
     } catch (error) {
+        // Log the error but don't re-throw, as we don't want to block the main operation
+        // if for some reason the old file can't be deleted.
         console.error("Error deleting file from storage:", error);
     }
 }
 
 
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
-    const id = formData.get("id") as string | undefined;
+    const id = formData.get("id") as string | null;
     const imageFile = formData.get("imageFile") as Blob | null;
     const oldImageUrl = formData.get("oldImageUrl") as string | null;
     let imageUrl = oldImageUrl;
@@ -232,9 +236,11 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
             imageUrl = await uploadFileToStorage(imageFile);
 
             if (id && oldImageUrl) {
+                // If it's an edit and there was an old image, delete it.
                 await deleteFileFromStorage(oldImageUrl);
             }
-        } else if (!id && !imageUrl) {
+        } else if (!id) {
+            // If it's a new vehicle and no image is provided
             return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
         }
 
