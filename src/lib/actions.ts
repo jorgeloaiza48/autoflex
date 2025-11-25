@@ -174,34 +174,33 @@ export type VehicleState = {
     success: boolean;
 };
 
-async function uploadFileToStorage(file: File): Promise<string> {
-    const bucket = getStorage().bucket();
-    const fileName = `vehicles/${Date.now()}-${file.name}`;
-    const storageFile = bucket.file(fileName);
-    
-    const fileBuffer = Buffer.from(await file.arrayBuffer());
+async function uploadFileToStorage(file: Blob): Promise<string> {
+  const bucket = getStorage().bucket();
 
-    await storageFile.save(fileBuffer, {
-        metadata: {
-            contentType: file.type,
-        },
-    });
+  const fileName = `vehicles/${Date.now()}-${Math.random().toString(36).substring(2)}`; 
+  const storageFile = bucket.file(fileName);
 
-    const [url] = await storageFile.getSignedUrl({
-      action: 'read',
-      // Set a long expiration date
-      expires: '03-09-2491', 
-    });
+  const buffer = Buffer.from(await file.arrayBuffer());
 
-    return url;
+  await storageFile.save(buffer, {
+    metadata: {
+      contentType: file.type,
+    },
+  });
+
+  const [url] = await storageFile.getSignedUrl({
+    action: "read",
+    expires: "03-09-2491",
+  });
+
+  return url;
 }
+
 
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
     const id = formData.get("id") as string | undefined;
-    const imageFile = formData.get("imageFile") as File | null;
+    const imageFile = formData.get("imageFile") as Blob | null;
     let imageUrl = formData.get("imageUrl") as string | null;
-
-    let vehicleData: Omit<Vehicle, 'id'>;
 
     try {
         if (imageFile && imageFile.size > 0) {
@@ -223,7 +222,7 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
             model: formData.get("model"),
             pricePerDay: formData.get("pricePerDay"),
             description: formData.get("description"),
-            imageUrl: imageUrl, // Use the new or existing URL
+            imageUrl: imageUrl,
             imageHint: formData.get("imageHint"),
         });
 
@@ -235,14 +234,12 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
             };
         }
 
-        vehicleData = validatedFields.data;
+        const vehicleData = validatedFields.data;
 
         if (id) {
-            // Update
             const vehicleRef = db.collection("vehicles").doc(id);
             await vehicleRef.update(vehicleData);
         } else {
-            // Create
             await db.collection("vehicles").add(vehicleData);
         }
 
@@ -267,20 +264,26 @@ export async function deleteVehicle(vehicleId: string) {
 
         if (vehicle?.imageUrl) {
             try {
-                // The admin SDK's bucket doesn't need a name if it's the default one.
                 const bucket = getStorage().bucket();
-                // Extract file path from the URL. Storage URLs can have query params.
+                // Extract file path from the signed URL
                 const url = new URL(vehicle.imageUrl);
-                // The pathname is /<bucket-name>/<file-path>. We need to remove the leading slash.
-                const filePath = decodeURIComponent(url.pathname).substring(1);
-                
-                // The filename in the bucket is the path after the bucket name
-                const bucketName = bucket.name;
-                const fileNameInBucket = filePath.replace(`${bucketName}/`, '');
+                // The pathname is /<bucket-name>/<file-path>.
+                const fullPath = decodeURIComponent(url.pathname);
 
-                const file = bucket.file(fileNameInBucket);
-                await file.delete();
+                // Remove the leading slash and the bucket name from the path
+                const bucketName = bucket.name;
+                const filePathInBucket = fullPath.startsWith(`/${bucketName}/`) 
+                    ? fullPath.substring(`/${bucketName}/`.length) 
+                    : fullPath.substring(1); // Fallback for different URL structures
+
+                if (filePathInBucket) {
+                    const file = bucket.file(filePathInBucket);
+                    await file.delete();
+                } else {
+                     console.warn("Could not determine file path from URL:", vehicle.imageUrl);
+                }
             } catch (storageError: any) {
+                 // If the file doesn't exist, we don't need to throw an error.
                  if (storageError.code !== 404) {
                      console.warn("Could not delete file from storage:", storageError.message);
                  }
@@ -309,6 +312,6 @@ export async function getVehicles(): Promise<Vehicle[]> {
         return dbVehicles;
     } catch (error) {
         console.error("Error fetching vehicles from Firestore:", error);
-        return []; // Fallback to empty array on error
+        return [];
     }
 }
