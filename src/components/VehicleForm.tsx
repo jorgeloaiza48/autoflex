@@ -1,5 +1,5 @@
 'use client';
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { upsertVehicle, VehicleState } from '@/lib/actions';
 import { Label } from '@/components/ui/label';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { Vehicle } from '@/lib/types';
+import Image from 'next/image';
 
 function SubmitButton({ isEditing }: { isEditing: boolean }) {
   const { pending } = useFormStatus();
@@ -32,31 +33,38 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
   const [state, dispatch] = useActionState(upsertVehicle, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
+  const [imagePreview, setImagePreview] = useState<string | null>(vehicle?.imageUrl || null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (state.success) {
       toast({ title: 'Éxito', description: state.message });
       onSuccess();
-    } else if (state.message && state.errors) {
-      const errorMessages = state.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('\n');
-      toast({
-        variant: 'destructive',
-        title: 'Error de validación',
-        description: errorMessages,
-      });
     } else if (state.message) {
+       const description = state.errors ? state.errors.map(e => e.message).join('\n') : state.message;
        toast({
         variant: 'destructive',
         title: 'Error',
-        description: state.message,
+        description,
       });
     }
   }, [state, toast, onSuccess]);
-
+  
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   return (
     <form ref={formRef} action={dispatch} className="grid gap-4 py-4">
       {isEditing && <input type="hidden" name="id" value={vehicle.id} />}
+      <input type="hidden" name="imageUrl" value={vehicle?.imageUrl || ''} />
       
       <div className="space-y-2">
         <Label htmlFor="name">Nombre del Vehículo</Label>
@@ -77,10 +85,28 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
         <Label htmlFor="description">Descripción</Label>
         <Textarea id="description" name="description" defaultValue={vehicle?.description} required />
       </div>
-
+      
       <div className="space-y-2">
-        <Label htmlFor="imageUrl">URL de la Imagen</Label>
-        <Input id="imageUrl" name="imageUrl" type="url" defaultValue={vehicle?.imageUrl} required />
+        <Label htmlFor="imageFile">Imagen del Vehículo</Label>
+        <Input 
+            id="imageFile" 
+            name="imageFile" 
+            type="file" 
+            ref={fileInputRef}
+            onChange={handleImageChange}
+            accept="image/png, image/jpeg, image/webp"
+        />
+        <p className="text-xs text-muted-foreground">Sube una nueva imagen para reemplazar la actual.</p>
+        {imagePreview && (
+          <div className="mt-4 relative w-full aspect-video">
+            <Image
+              src={imagePreview}
+              alt="Vista previa del vehículo"
+              fill
+              className="rounded-md object-cover"
+            />
+          </div>
+        )}
       </div>
 
        <div className="space-y-2">

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/firebase.server";
 import type { Vehicle } from "./types";
+import { getStorage, ref, uploadString, getDownloadURL, deleteObject } from "firebase-admin/storage";
+
 
 // Reservation Schemas and Actions
 const reservationSchema = z.object({
@@ -144,6 +146,17 @@ export async function getAllReservations() {
     }
 }
 
+const fileSchema = z.object({
+  file: z
+    .any()
+    .refine((file) => file?.size > 0, "Se requiere una imagen.")
+    .refine((file) => file?.size <= 5 * 1024 * 1024, `El tamaño máximo del archivo es 5MB.`)
+    .refine(
+      (file) => ["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file?.type),
+      "Solo se permiten formatos .jpg, .jpeg, .png y .webp."
+    ).optional(),
+});
+
 
 const vehicleSchema = z.object({
   id: z.string().optional(),
@@ -161,28 +174,64 @@ export type VehicleState = {
     success: boolean;
 };
 
-export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
-    const validatedFields = vehicleSchema.safeParse({
-        id: formData.get("id") || undefined,
-        name: formData.get("name"),
-        model: formData.get("model"),
-        pricePerDay: formData.get("pricePerDay"),
-        description: formData.get("description"),
-        imageUrl: formData.get("imageUrl"),
-        imageHint: formData.get("imageHint"),
+async function uploadFileToStorage(file: File) {
+    const bucket = getStorage().bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
+    const fileName = `vehicles/${Date.now()}-${file.name}`;
+    const storageRef = bucket.file(fileName);
+    
+    const fileBuffer = Buffer.from(await file.arrayBuffer());
+
+    await storageRef.save(fileBuffer, {
+        metadata: {
+            contentType: file.type,
+        },
     });
 
-    if (!validatedFields.success) {
-        return {
-            errors: validatedFields.error.issues,
-            message: "Error de validación.",
-            success: false,
-        };
-    }
+    const publicUrl = await getDownloadURL(storageRef);
+    return publicUrl;
+}
 
-    const { id, ...vehicleData } = validatedFields.data;
+export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
+    const id = formData.get("id") as string | undefined;
+    const imageFile = formData.get("imageFile") as File | null;
+    let imageUrl = formData.get("imageUrl") as string | null;
+
+    let vehicleData: Omit<Vehicle, 'id'>;
 
     try {
+        if (imageFile && imageFile.size > 0) {
+            const validatedFile = fileSchema.safeParse({ file: imageFile });
+             if (!validatedFile.success) {
+                return {
+                    errors: validatedFile.error.issues,
+                    message: "Error de validación del archivo.",
+                    success: false,
+                };
+            }
+            imageUrl = await uploadFileToStorage(imageFile);
+        } else if (!id && !imageUrl) {
+             return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
+        }
+
+        const validatedFields = vehicleSchema.safeParse({
+            name: formData.get("name"),
+            model: formData.get("model"),
+            pricePerDay: formData.get("pricePerDay"),
+            description: formData.get("description"),
+            imageUrl: imageUrl, // Use the new or existing URL
+            imageHint: formData.get("imageHint"),
+        });
+
+         if (!validatedFields.success) {
+            return {
+                errors: validatedFields.error.issues,
+                message: "Error de validación.",
+                success: false,
+            };
+        }
+
+        vehicleData = validatedFields.data;
+
         if (id) {
             // Update
             const vehicleRef = db.collection("vehicles").doc(id);
@@ -197,6 +246,7 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         revalidatePath("/");
         
         return { message: `Vehículo ${id ? 'actualizado' : 'creado'} con éxito.`, success: true };
+
     } catch (error) {
         console.error("Error upserting vehicle:", error);
         return { message: "Error al guardar el vehículo.", success: false };
@@ -208,7 +258,24 @@ export async function deleteVehicle(vehicleId: string) {
         return { message: "ID de vehículo no válido.", success: false };
     }
     try {
+        const vehicle = await getVehicleById(vehicleId);
+
+        if (vehicle?.imageUrl) {
+            try {
+                // Create a reference to the file to delete
+                const bucket = getStorage().bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
+                const fileUrl = new URL(vehicle.imageUrl);
+                const filePath = decodeURIComponent(fileUrl.pathname.split('/').slice(3).join('/')); // remove /v0/b/<bucket-name>/o/
+                await bucket.file(filePath).delete();
+            } catch (storageError: any) {
+                 if (storageError.code !== 404) {
+                     console.warn("Could not delete file from storage, it might not exist:", storageError.message);
+                 }
+            }
+        }
+        
         await db.collection("vehicles").doc(vehicleId).delete();
+
         revalidatePath("/admin");
         revalidatePath("/catalog");
         revalidatePath("/");
