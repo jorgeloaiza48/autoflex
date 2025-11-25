@@ -263,14 +263,13 @@ export async function deleteVehicle(vehicleId: string) {
 
         if (vehicle?.imageUrl) {
             try {
-                // Create a reference to the file to delete
-                const bucket = getStorage().bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
-                const fileUrl = new URL(vehicle.imageUrl);
-                const filePath = decodeURIComponent(fileUrl.pathname.split('/').slice(3).join('/')); // remove /v0/b/<bucket-name>/o/
-                await bucket.file(filePath).delete();
+                // Create a reference to the file to delete from the URL
+                const bucket = getStorage().bucket();
+                const file = bucket.file(new URL(vehicle.imageUrl).pathname.split('/').pop()!);
+                await file.delete();
             } catch (storageError: any) {
                  if (storageError.code !== 404) {
-                     console.warn("Could not delete file from storage, it might not exist:", storageError.message);
+                     console.warn("Could not delete file from storage, it might not exist or the path is wrong:", storageError.message);
                  }
             }
         }
