@@ -24,6 +24,15 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
+  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => setImagePreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  }
+
   async function handleSubmit(formData: FormData) {
     startTransition(async () => {
       const result = await upsertVehicle(null as any, formData);
@@ -41,19 +50,9 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
     });
   }
 
-  function handleImageChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => setImagePreview(reader.result as string);
-      reader.readAsDataURL(file);
-    }
-  }
-
   return (
     <form
       action={handleSubmit}
-      encType="multipart/form-data"
       className="grid gap-4 py-4"
     >
       {isEditing && <input type="hidden" name="id" value={vehicle?.id} />}
