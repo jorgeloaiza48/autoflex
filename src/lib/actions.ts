@@ -4,7 +4,7 @@ import "dotenv/config";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/firebase.server";
-import { vehicles, getVehicleById } from "./data"; // Keep for validation reference
+import type { Vehicle } from "./types";
 
 // Reservation Schemas and Actions
 const reservationSchema = z.object({
@@ -73,6 +73,20 @@ export async function createReservation(prevState: State, formData: FormData): P
   }
 }
 
+async function getVehicleById(vehicleId: string): Promise<Vehicle | null> {
+    try {
+        const vehicleDoc = await db.collection("vehicles").doc(vehicleId).get();
+        if (!vehicleDoc.exists) {
+            return null;
+        }
+        return { id: vehicleDoc.id, ...vehicleDoc.data() } as Vehicle;
+    } catch (error) {
+        console.error("Error fetching vehicle by ID:", error);
+        return null;
+    }
+}
+
+
 export async function getReservationsForUser(userId: string) {
   if (!userId) return [];
   try {
@@ -89,15 +103,15 @@ export async function getReservationsForUser(userId: string) {
       };
     });
 
-    const populatedReservations = reservations.map(res => {
-        const vehicle = getVehicleById(res.vehicleId); // Using getVehicleById
+    const populatedReservations = await Promise.all(reservations.map(async (res) => {
+        const vehicle = await getVehicleById(res.vehicleId);
         return {
             ...res,
             vehicleName: vehicle ? vehicle.name : 'Vehículo no encontrado',
             vehicleModel: vehicle ? vehicle.model : '',
             vehicleImage: vehicle ? vehicle.imageUrl : 'https://placehold.co/600x400'
         }
-    });
+    }));
 
     return populatedReservations;
   } catch (error) {
@@ -110,9 +124,9 @@ export async function getReservationsForUser(userId: string) {
 export async function getAllReservations() {
     try {
         const reservationsSnapshot = await db.collection('reservas').orderBy('createdAt', 'desc').get();
-        const reservations = reservationsSnapshot.docs.map(doc => {
+        const reservations = await Promise.all(reservationsSnapshot.docs.map(async (doc) => {
             const data = doc.data();
-            const vehicle = getVehicleById(data.vehicleId);
+            const vehicle = await getVehicleById(data.vehicleId);
             return {
                 id: doc.id,
                 userName: data.name,
@@ -122,7 +136,7 @@ export async function getAllReservations() {
                 endDate: data.endDate.toDate(),
                 createdAt: data.createdAt.toDate(),
             };
-        });
+        }));
         return reservations;
     } catch (error) {
         console.error("Error fetching all reservations: ", error);
@@ -205,29 +219,16 @@ export async function deleteVehicle(vehicleId: string) {
     }
 }
 
-export async function getVehicles() {
+export async function getVehicles(): Promise<Vehicle[]> {
     try {
         const snapshot = await db.collection("vehicles").get();
         if (snapshot.empty) {
-            console.log("No vehicles found, seeding from local data...");
-            const batch = db.batch();
-            vehicles.forEach(vehicle => {
-                const { id, ...vehicleData } = vehicle;
-                const docRef = db.collection("vehicles").doc(id);
-                batch.set(docRef, vehicleData);
-            });
-            await batch.commit();
-            
-            // Re-fetch after seeding
-            const seededSnapshot = await db.collection("vehicles").get();
-            const seededVehicles = seededSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as (typeof vehicles[0])));
-            return seededVehicles;
+            return []; // Return empty array if no vehicles found. Seeding is no longer needed here.
         }
-
-        const dbVehicles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as (typeof vehicles[0])));
+        const dbVehicles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Vehicle));
         return dbVehicles;
     } catch (error) {
-        console.error("Error fetching vehicles from Firestore, falling back to local data:", error);
-        return vehicles; // Fallback to local data on error
+        console.error("Error fetching vehicles from Firestore:", error);
+        return []; // Fallback to empty array on error
     }
 }

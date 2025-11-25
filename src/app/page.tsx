@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { getHeroImage } from '@/lib/data';
+import { getHeroImage } from '@/lib/placeholder-images';
 import { getVehicles } from '@/lib/actions';
 import { ArrowRight, Search, Calendar, Car } from 'lucide-react';
 import { VehicleCard } from '@/components/VehicleCard';

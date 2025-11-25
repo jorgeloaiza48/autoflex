@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { createReservation, State } from "@/lib/actions";
+import { createReservation, State, getVehicles } from "@/lib/actions";
 import { useToast } from "@/hooks/use-toast";
 import {
   Select,
@@ -11,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { vehicles } from "@/lib/data";
 import { Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -19,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
+import type { Vehicle } from "@/lib/types";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -34,11 +34,23 @@ function SubmitButton() {
 export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: string }) {
   const { user } = useAuth();
   const router = useRouter();
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [loadingVehicles, setLoadingVehicles] = useState(true);
 
   const initialState: State = { message: null, errors: {}, success: false };
   const [state, dispatch] = useActionState(createReservation, initialState);
   const { toast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    async function fetchVehicles() {
+        setLoadingVehicles(true);
+        const fetchedVehicles = await getVehicles();
+        setVehicles(fetchedVehicles);
+        setLoadingVehicles(false);
+    }
+    fetchVehicles();
+  }, [])
 
   useEffect(() => {
     if(!user) {
@@ -118,8 +130,8 @@ export function ReservationForm({ defaultVehicleId }: { defaultVehicleId?: strin
           <div className="space-y-2">
             <Label htmlFor="vehicleId">Vehículo</Label>
             <Select name="vehicleId" defaultValue={defaultVehicleId} required>
-              <SelectTrigger id="vehicleId">
-                <SelectValue placeholder="Selecciona un vehículo" />
+              <SelectTrigger id="vehicleId" disabled={loadingVehicles}>
+                <SelectValue placeholder={loadingVehicles ? "Cargando vehículos..." : "Selecciona un vehículo"} />
               </SelectTrigger>
               <SelectContent>
                 {vehicles.map((vehicle) => (
