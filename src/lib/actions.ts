@@ -146,7 +146,7 @@ export async function getAllReservations() {
     }
 }
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 
 const vehicleFormSchema = z.object({
@@ -156,25 +156,23 @@ const vehicleFormSchema = z.object({
   model: z.string().min(1, "El modelo es requerido."),
   pricePerDay: z.coerce.number().positive("El precio debe ser un número positivo."),
   description: z.string().min(10, "La descripción debe tener al menos 10 caracteres."),
-  imageHint: z.string().min(2, "El hint de la imagen es requerido."),
-  imageFile: z
-    .any()
-    .refine((file) => !file || file.size > 0, "File is required.")
-    .refine((file) => !file || file.size <= MAX_FILE_SIZE, `El tamaño máximo es 5MB.`)
+  imageHint: z.string().min(2, "Las palabras clave de la imagen son requeridas."),
+  imageFile: z.instanceof(File)
+    .refine((file) => file.size <= MAX_FILE_SIZE, `El tamaño máximo es 5MB.`)
     .refine(
-      (file) => !file || ACCEPTED_IMAGE_TYPES.includes(file.type),
+      (file) => ACCEPTED_IMAGE_TYPES.includes(file.type),
       "Solo se permiten formatos .jpg, .jpeg, .png y .webp."
-    ).optional(),
+    ).or(z.literal("")),
 });
 
 
 export type VehicleState = {
-    errors?: z.ZodIssue[];
+    errors?: z.ZodError['formErrors']['fieldErrors'];
     message?: string | null;
     success: boolean;
 };
 
-async function uploadFileToStorage(file: Blob): Promise<string> {
+async function uploadFileToStorage(file: File): Promise<string> {
     const bucket = storage.bucket();
     const fileName = `vehicles/${Date.now()}-${Math.random().toString(36).substring(2)}`;
     const storageFile = bucket.file(fileName);
@@ -199,16 +197,16 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
 
     try {
         const bucket = storage.bucket();
-        // Extract the path from the URL.
-        const urlObject = new URL(fileUrl);
-        const filePath = decodeURIComponent(urlObject.pathname.split('/').slice(2).join('/'));
+        // Extract the path from the URL by splitting and decoding
+        const decodedUrl = decodeURIComponent(fileUrl);
+        const path = decodedUrl.substring(decodedUrl.indexOf('/o/') + 3, decodedUrl.indexOf('?'));
 
-        if (filePath) {
-            const file = bucket.file(filePath);
-            await file.delete();
+        if (path) {
+            await bucket.file(path).delete();
         }
     } catch (error) {
         console.error("Error deleting file from storage:", error);
+        // Don't throw error, just log it
     }
 }
 
@@ -222,29 +220,33 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         pricePerDay: formData.get("pricePerDay"),
         description: formData.get("description"),
         imageHint: formData.get("imageHint"),
-        imageFile: formData.get("imageFile"),
+        imageFile: formData.get("imageFile") || "",
     };
 
     const validatedFields = vehicleFormSchema.safeParse(rawData);
 
     if (!validatedFields.success) {
         return {
-            errors: validatedFields.error.issues,
-            message: "Error de validación.",
+            errors: validatedFields.error.flatten().fieldErrors,
+            message: "Error de validación. Por favor, revisa los campos.",
             success: false,
         };
     }
     
-    const { id, name, model, pricePerDay, description, imageHint, oldImageUrl } = validatedFields.data;
-    const imageFile = rawData.imageFile as Blob | null;
+    const { id, name, model, pricePerDay, description, imageHint, oldImageUrl, imageFile } = validatedFields.data;
 
     let newImageUrl: string | undefined = oldImageUrl;
     
     try {
-        if (imageFile && imageFile.size > 0) {
+        // Only do file operations if everything else is valid
+        if (imageFile instanceof File && imageFile.size > 0) {
             newImageUrl = await uploadFileToStorage(imageFile);
         } else if (!id) {
-             return { message: "Se requiere una imagen para crear un nuevo vehículo.", success: false };
+             return { 
+                errors: { imageFile: ["La imagen es requerida para crear un nuevo vehículo."] },
+                message: "Se requiere una imagen.",
+                success: false
+            };
         }
         
         const vehicleData = {
@@ -259,7 +261,7 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
         if (id) {
             const vehicleRef = db.collection("vehicles").doc(id);
             await vehicleRef.update(vehicleData);
-            if (oldImageUrl && newImageUrl !== oldImageUrl) {
+            if (oldImageUrl && newImageUrl !== oldImageUrl && imageFile instanceof File) {
                 await deleteFileFromStorage(oldImageUrl);
             }
         } else {
@@ -274,7 +276,6 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
 
     } catch (error) {
         console.error("Error upserting vehicle:", error);
-        // If upload succeeded but something else failed, delete the new image.
         if (newImageUrl && newImageUrl !== oldImageUrl) {
             await deleteFileFromStorage(newImageUrl);
         }
@@ -318,5 +319,3 @@ export async function getVehicles(): Promise<Vehicle[]> {
         return [];
     }
 }
-
-    
