@@ -3,9 +3,8 @@
 import "dotenv/config";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { db } from "@/lib/firebase.server";
+import { db, storage } from "@/lib/firebase.server";
 import type { Vehicle } from "./types";
-import { getStorage } from "firebase-admin/storage";
 
 
 // Reservation Schemas and Actions
@@ -175,7 +174,7 @@ export type VehicleState = {
 };
 
 async function uploadFileToStorage(file: Blob): Promise<string> {
-    const bucket = getStorage().bucket();
+    const bucket = storage.bucket();
     const fileName = `vehicles/${Date.now()}-${Math.random().toString(36).substring(2)}`;
     const storageFile = bucket.file(fileName);
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -188,7 +187,7 @@ async function uploadFileToStorage(file: Blob): Promise<string> {
 
     const [url] = await storageFile.getSignedUrl({
         action: 'read',
-        expires: '03-09-2491', // Far future date
+        expires: '03-09-2491',
     });
 
     return url;
@@ -198,12 +197,10 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
     if (!fileUrl) return;
 
     try {
-        const bucket = getStorage().bucket();
-        // Extract the file path from the URL
+        const bucket = storage.bucket();
         const url = new URL(fileUrl);
-        // The pathname is encoded, so we need to decode it. It looks like /v0/b/bucket-name/o/path%2Fto%2Ffile.jpg
         const decodedPath = decodeURIComponent(url.pathname);
-        const filePath = decodedPath.split('/o/')[1];
+        const filePath = decodedPath.split(`/o/`)[1];
 
         if (filePath) {
             const file = bucket.file(filePath);
@@ -211,7 +208,6 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
         }
     } catch (error) {
         console.error("Error deleting file from storage:", error);
-        // Don't throw, just log the error
     }
 }
 
@@ -219,8 +215,8 @@ async function deleteFileFromStorage(fileUrl: string): Promise<void> {
 export async function upsertVehicle(prevState: VehicleState, formData: FormData): Promise<VehicleState> {
     const id = formData.get("id") as string | undefined;
     const imageFile = formData.get("imageFile") as Blob | null;
-    let imageUrl = formData.get("imageUrl") as string | null;
-    const oldImageUrl = formData.get("imageUrl") as string | null;
+    const oldImageUrl = formData.get("oldImageUrl") as string | null;
+    let imageUrl = oldImageUrl;
 
     try {
         if (imageFile && imageFile.size > 0) {
@@ -232,10 +228,9 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
                     success: false,
                 };
             }
-            // Upload new image
+
             imageUrl = await uploadFileToStorage(imageFile);
 
-            // If it's an edit and there was an old image, delete it
             if (id && oldImageUrl) {
                 await deleteFileFromStorage(oldImageUrl);
             }
@@ -248,12 +243,11 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
             model: formData.get("model"),
             pricePerDay: formData.get("pricePerDay"),
             description: formData.get("description"),
-            imageUrl: imageUrl, // Use the potentially new imageUrl
+            imageUrl: imageUrl, 
             imageHint: formData.get("imageHint"),
         });
 
         if (!validatedFields.success) {
-            // If validation fails and we uploaded a new image, we should delete it to avoid orphans
             if (imageUrl && imageUrl !== oldImageUrl) {
                 await deleteFileFromStorage(imageUrl);
             }
@@ -281,7 +275,6 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
 
     } catch (error) {
         console.error("Error upserting vehicle:", error);
-        // If there's an error during DB operation, and we uploaded a new image, delete it.
         if (imageUrl && imageUrl !== oldImageUrl) {
             await deleteFileFromStorage(imageUrl);
         }

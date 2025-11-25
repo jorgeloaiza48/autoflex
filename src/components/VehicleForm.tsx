@@ -64,7 +64,7 @@ export function VehicleForm({ vehicle, onSuccess }: VehicleFormProps) {
   return (
     <form ref={formRef} action={dispatch} className="grid gap-4 py-4">
       {isEditing && <input type="hidden" name="id" value={vehicle.id} />}
-      <input type="hidden" name="imageUrl" value={vehicle?.imageUrl || ''} />
+      {isEditing && <input type="hidden" name="oldImageUrl" value={vehicle.imageUrl} />}
       
       <div className="space-y-2">
         <Label htmlFor="name">Nombre del Vehículo</Label>
