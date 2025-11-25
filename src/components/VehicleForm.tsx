@@ -44,22 +44,6 @@ export function VehicleForm({
   const [imagePreview, setImagePreview] = useState<string | null>(vehicle?.imageUrl || null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (state.success) {
-      toast({
-        title: '¡Éxito!',
-        description: state.message,
-      });
-      onSuccess();
-    } else if (state.message && !state.success) { // Show toast only on actual errors, not just validation fails
-       toast({
-        variant: 'destructive',
-        title: 'Error al guardar',
-        description: state.message,
-      });
-    }
-  }, [state, onSuccess, toast]);
-
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -79,6 +63,28 @@ export function VehicleForm({
         fileInputRef.current.value = '';
     }
   }
+
+  useEffect(() => {
+    if (state.message) {
+        if (state.success) {
+            toast({
+                title: '¡Éxito!',
+                description: state.message,
+            });
+            onSuccess();
+        } else if (!state.success && state.errors) {
+            // This handles validation errors, we don't show a toast for these
+            // as they are displayed inline in the form.
+        } else if (!state.success) {
+            // This handles generic errors (e.g., from the catch block)
+            toast({
+                variant: 'destructive',
+                title: 'Error al guardar',
+                description: state.message,
+            });
+        }
+    }
+}, [state, onSuccess, toast]);
 
   return (
     <form ref={formRef} action={formAction} className="grid gap-6 py-4">
