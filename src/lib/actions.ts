@@ -6,6 +6,15 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { db, storage } from "@/lib/firebase.server";
 import type { Vehicle } from "./types";
+import { v2 as cloudinary } from 'cloudinary';
+
+// Configure Cloudinary
+cloudinary.config({ 
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME, 
+  api_key: process.env.CLOUDINARY_API_KEY, 
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  secure: true,
+});
 
 
 // Reservation Schemas and Actions
@@ -173,41 +182,56 @@ export type VehicleState = {
     success: boolean;
 };
 
-async function uploadFileToStorage(file: File): Promise<string> {
-    const bucket = storage.bucket();
-    const fileName = `vehicles/${Date.now()}-${Math.random().toString(36).substring(2)}`;
-    const storageFile = bucket.file(fileName);
+async function uploadFileToCloudinary(file: File): Promise<string> {
     const buffer = Buffer.from(await file.arrayBuffer());
-
-    await storageFile.save(buffer, {
-        metadata: {
-            contentType: file.type,
-        },
+    
+    return new Promise((resolve, reject) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+            { folder: "autoflex-vehicles" },
+            (error, result) => {
+                if (error) {
+                    reject(error);
+                } else if (result) {
+                    resolve(result.secure_url);
+                } else {
+                    reject(new Error("Cloudinary upload failed without error."));
+                }
+            }
+        );
+        uploadStream.end(buffer);
     });
-
-    const [url] = await storageFile.getSignedUrl({
-        action: 'read',
-        expires: '03-09-2491', // Far-future expiration date
-    });
-
-    return url;
 }
 
-async function deleteFileFromStorage(fileUrl: string): Promise<void> {
+function getPublicIdFromUrl(url: string): string | null {
+    try {
+        const parts = url.split('/');
+        const versionIndex = parts.findIndex(part => part.startsWith('v') && !isNaN(Number(part.substring(1))));
+        if (versionIndex !== -1) {
+            const publicIdWithExtension = parts.slice(versionIndex + 1).join('/');
+            const publicId = publicIdWithExtension.substring(0, publicIdWithExtension.lastIndexOf('.'));
+            return publicId;
+        }
+        return null;
+    } catch (e) {
+        console.error("Could not extract public_id from url:", e);
+        return null;
+    }
+}
+
+
+async function deleteFileFromCloudinary(fileUrl: string): Promise<void> {
     if (!fileUrl) return;
 
-    try {
-        const bucket = storage.bucket();
-        // Extract the path from the URL by splitting and decoding
-        const decodedUrl = decodeURIComponent(fileUrl);
-        const path = decodedUrl.substring(decodedUrl.indexOf('/o/') + 3, decodedUrl.indexOf('?'));
+    const publicId = getPublicIdFromUrl(fileUrl);
+    if (!publicId) {
+        console.error("Could not determine public_id from URL:", fileUrl);
+        return;
+    }
 
-        if (path) {
-            await bucket.file(path).delete();
-        }
+    try {
+        await cloudinary.uploader.destroy(publicId);
     } catch (error) {
-        console.error("Error deleting file from storage:", error);
-        // Don't throw error, just log it
+        console.error("Error deleting file from Cloudinary:", error);
     }
 }
 
@@ -248,9 +272,9 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
        }
         
         if (imageFile) {
-            newImageUrl = await uploadFileToStorage(imageFile);
+            newImageUrl = await uploadFileToCloudinary(imageFile);
             if (oldImageUrl && newImageUrl !== oldImageUrl) {
-                await deleteFileFromStorage(oldImageUrl);
+                await deleteFileFromCloudinary(oldImageUrl);
             }
         }
         
@@ -279,9 +303,8 @@ export async function upsertVehicle(prevState: VehicleState, formData: FormData)
     } catch (error) {
         console.error("Error upserting vehicle:", error);
         
-        // Cleanup new image if upload succeeded but db operation failed
         if (newImageUrl && newImageUrl !== oldImageUrl) {
-            await deleteFileFromStorage(newImageUrl);
+            await deleteFileFromCloudinary(newImageUrl);
         }
 
         const errorMessage = error instanceof Error ? error.message : "Ocurrió un error desconocido.";
@@ -297,7 +320,7 @@ export async function deleteVehicle(vehicleId: string) {
         const vehicle = await getVehicleById(vehicleId);
 
         if (vehicle?.imageUrl) {
-            await deleteFileFromStorage(vehicle.imageUrl);
+            await deleteFileFromCloudinary(vehicle.imageUrl);
         }
 
         await db.collection("vehicles").doc(vehicleId).delete();
@@ -326,5 +349,3 @@ export async function getVehicles(): Promise<Vehicle[]> {
         return [];
     }
 }
-
-    
