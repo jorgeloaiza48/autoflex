@@ -7,6 +7,9 @@ import { revalidatePath } from "next/cache";
 import { db, storage } from "@/lib/firebase.server";
 import type { Vehicle } from "./types";
 import { v2 as cloudinary } from 'cloudinary';
+import { sendReservationConfirmationEmail, sendAdminNotificationEmail } from "./email";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 
 // Configure Cloudinary
 cloudinary.config({ 
@@ -60,19 +63,50 @@ export async function createReservation(prevState: State, formData: FormData): P
       success: false,
     };
   }
+  
+  const { vehicleId, email, name, startDate, endDate } = validatedFields.data;
 
   try {
     const reservationData = {
       ...validatedFields.data,
       createdAt: new Date(),
     };
-    await db.collection("reservas").add(reservationData);
+    const docRef = await db.collection("reservas").add(reservationData);
+    const reservationId = docRef.id;
+
+    // Fetch vehicle details for email
+    const vehicle = await getVehicleById(vehicleId);
+    if (!vehicle) {
+        // Handle case where vehicle is not found, though unlikely if form is populated correctly
+        console.error(`Vehicle with ID ${vehicleId} not found for reservation ${reservationId}`);
+        // Still treat reservation as success, but log the issue.
+    }
+
+    // Prepare email data
+    const emailData = {
+      to: email,
+      name,
+      reservationId,
+      vehicleName: vehicle?.name || 'N/A',
+      startDate: format(startDate, 'PPP', { locale: es }),
+      endDate: format(endDate, 'PPP', { locale: es }),
+    };
+
+    // Send emails
+    try {
+        await sendReservationConfirmationEmail(emailData);
+        await sendAdminNotificationEmail({ ...emailData, adminEmail: process.env.ADMIN_EMAIL! });
+    } catch (emailError) {
+        // Log email error but don't fail the whole operation
+        console.error(`[Reservation ${reservationId}] Failed to send confirmation emails:`, emailError);
+        // Optionally, you could return a specific message to the user
+    }
 
     revalidatePath("/profile");
     revalidatePath("/admin");
 
     return {
-      message: "¡Reservación creada con éxito!",
+      message: "¡Reservación creada con éxito! Recibirás un correo de confirmación.",
       success: true,
     };
   } catch (error) {
@@ -206,10 +240,12 @@ function getPublicIdFromUrl(url: string): string | null {
     try {
         const parts = url.split('/');
         const versionIndex = parts.findIndex(part => part.startsWith('v') && !isNaN(Number(part.substring(1))));
-        if (versionIndex !== -1) {
-            const publicIdWithExtension = parts.slice(versionIndex + 1).join('/');
+        if (versionIndex !== -1 && versionIndex < parts.length -1) {
+            // Rejoin the path after the folder name which is the segment after the version
+            const publicIdWithExtension = parts.slice(versionIndex + 2).join('/');
             const publicId = publicIdWithExtension.substring(0, publicIdWithExtension.lastIndexOf('.'));
-            return publicId;
+             // The publicId should include the folder name
+            return `${parts[versionIndex + 1]}/${publicId}`;
         }
         return null;
     } catch (e) {
