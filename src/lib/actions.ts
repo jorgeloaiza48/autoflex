@@ -141,10 +141,11 @@ export async function getReservationsForUser(userId: string) {
       return {
         id: doc.id,
         name: data.name,
-        startDate: data.startDate.toDate(),
-        endDate: data.endDate.toDate(),
+        // Convert dates to ISO strings for serialization
+        startDate: data.startDate.toDate().toISOString(),
+        endDate: data.endDate.toDate().toISOString(),
         vehicleId: data.vehicleId,
-        createdAt: data.createdAt.toDate(),
+        createdAt: data.createdAt.toDate().toISOString(),
       };
     });
 
@@ -256,7 +257,9 @@ function getPublicIdFromUrl(url: string): string | null {
 
 
 async function deleteFileFromCloudinary(fileUrl: string): Promise<void> {
-    if (!fileUrl) return;
+    if (!fileUrl) {
+      return;
+    }
 
     const publicId = getPublicIdFromUrl(fileUrl);
     if (!publicId) {
@@ -385,3 +388,7 @@ export async function getVehicles(): Promise<Vehicle[]> {
         return [];
     }
 }
+
+    
+
+    
