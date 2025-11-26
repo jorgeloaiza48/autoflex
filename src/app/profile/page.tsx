@@ -90,10 +90,10 @@ export default function ProfilePage() {
                             Reservado por: <span className="font-medium text-foreground">{reservation.name}</span>
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            Desde: <span className="font-medium text-foreground">{format(reservation.startDate, 'PPP', { locale: es })}</span>
+                            Desde: <span className="font-medium text-foreground">{format(new Date(reservation.startDate), 'PPP', { locale: es })}</span>
                         </p>
                          <p className="text-sm text-muted-foreground">
-                            Hasta: <span className="font-medium text-foreground">{format(reservation.endDate, 'PPP', { locale: es })}</span>
+                            Hasta: <span className="font-medium text-foreground">{format(new Date(reservation.endDate), 'PPP', { locale: es })}</span>
                         </p>
                     </div>
                      <p className="mt-4 text-xs text-muted-foreground">
